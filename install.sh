@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Public launcher only. GitHub checks access before fetching Hyf.
+install_hyf() {
+    set -euo pipefail
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        echo "Open an interactive terminal and try again." >&2
+        exit 1
+    fi
+    if [[ $(id -u) == 0 ]]; then
+        echo "Run as your normal Ubuntu user with sudo access." >&2
+        exit 1
+    fi
+    if [[ $(uname -s)-$(uname -m) != Linux-x86_64 || ! -r /etc/os-release ]]; then
+        echo "Use Ubuntu Server 24.04 or later on x86-64." >&2
+        exit 1
+    fi
+    . /etc/os-release
+    if [[ $ID != ubuntu ]] || ! dpkg --compare-versions "$VERSION_ID" ge 24.04; then
+        echo "Ubuntu 24.04 or later is required." >&2
+        exit 1
+    fi
+
+    echo "Installing GitHub CLI, Git and CA certificates for Hyf."
+    sudo apt-get update
+    sudo apt-get install -y --no-remove ca-certificates git gh
+    if ! gh auth status -h github.com >/dev/null 2>&1; then
+        echo "Sign in with a GitHub account that has access to Hyf."
+        gh auth login -h github.com -p https -w
+    fi
+
+    dir=$(mktemp -d)
+    trap 'rm -rf -- "$dir"' EXIT
+    if ! gh repo clone github.com/zn-ingnex/HYF "$dir/src" -- --depth 1 -b feature/alpha2-auth; then
+        echo "Could not download Hyf. Check GitHub access and your connection." >&2
+        exit 1
+    fi
+    sh "$dir/src/bootstrap.sh"
+}
+
+# Restore interactive input for sudo, GitHub authentication and the wizard.
+install_hyf </dev/tty
