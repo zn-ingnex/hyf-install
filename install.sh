@@ -25,6 +25,11 @@ install_hyf() {
     sudo apt-get install -y --no-remove ca-certificates git gh
     if ! gh auth status -h github.com >/dev/null 2>&1; then
         echo "Sign in with a GitHub account that has access to Hyf."
+        if [[ -n ${SSH_CONNECTION:-} || ( -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ) ]]; then
+            echo "On your own computer, open https://github.com/login/device."
+            echo "Press Enter when prompted here and enter the GitHub code in your browser."
+            echo "If the server cannot open a browser, leave this terminal open while you authorize."
+        fi
         gh auth login -h github.com -p https -w
     fi
 
