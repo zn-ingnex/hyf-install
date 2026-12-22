@@ -35,10 +35,17 @@ install_hyf() {
 
     dir=$(mktemp -d)
     trap 'rm -rf -- "$dir"' EXIT
-    if ! gh repo clone github.com/zn-ingnex/HYF "$dir/src" -- --depth 1 -b feature/alpha2-auth; then
+    local tag revision
+    tag=$(gh api repos/zn-ingnex/HYF/releases/latest --jq .tag_name)
+    [[ $tag =~ ^v(0|[1-9][0-9]{0,7})[.](0|[1-9][0-9]{0,7})[.](0|[1-9][0-9]{0,7})$ ]] || { echo "Invalid stable release" >&2; exit 1; }
+    revision=$(gh api "repos/zn-ingnex/HYF/commits/$tag" --jq .sha)
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid release revision" >&2; exit 1; }
+    if ! gh repo clone github.com/zn-ingnex/HYF "$dir/src" -- --depth 1 -b "$tag"; then
         echo "Could not download Hyf. Check GitHub access and your connection." >&2
         exit 1
     fi
+    [[ $(git -C "$dir/src" rev-parse HEAD) == "$revision" ]] || { echo "Release changed. Installation cancelled." >&2; exit 1; }
+    echo "Verified Hyf $tag ($revision)"
     sh "$dir/src/bootstrap.sh"
 }
 
